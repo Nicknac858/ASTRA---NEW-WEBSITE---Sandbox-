@@ -8,7 +8,10 @@ import {
 import { buildArena, buildEnvironment } from './arena.js';
 import { fogUniforms } from './materials.js';
 import { GlassPass, paneGeometry, glassMaterial } from './glass.js';
-import { makeScreenTexture, setAccent } from './textures.js';
+import { setAccent } from './textures.js';
+import webFeed from './media/fold.webp';
+import marketingFeed from './media/soundcheck.webp';
+import eventsFeed from './media/rehearsal.webp';
 import { placeCamera, powerAt, placeScreen, serviceState } from './choreography.js';
 import { detectQuality, Governor } from './quality.js';
 import { createReflection } from './reflection.js';
@@ -275,15 +278,23 @@ async function boot() {
   const arena = buildArena({ quality: q, renderer, accent: ACCENT });
   scene.add(arena.root);
 
-  const SW = 4.8;
-  const SH = 2.7;
+  const SW = 6.65;
+  const SH = SW * 9 / 16;
+  const bevel = 0.066;
+  const corner = 0.15;
+  const loader = new THREE.TextureLoader();
+  const maps = await Promise.all([webFeed, marketingFeed, eventsFeed].map((url) => loader.loadAsync(url)));
+  for (const map of maps) {
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  }
   // glass panes live in their own scene, drawn by the glass pass over a frosted copy of the frame
   const glassScene = new THREE.Scene();
-  const glassPass = new GlassPass(glassScene, camera, { type: bufferType });
-  const paneGeo = paneGeometry(SW, SH, 0.035, 0.16);
+  const glassPass = new GlassPass(glassScene, camera, { type: bufferType, liveBlur: q.profile !== 'light' && q.tier > 1 });
+  const paneGeo = paneGeometry(SW, SH, bevel, corner);
   const screens = [0, 1, 2].map((k) => {
     const mat = glassMaterial({
-      map: makeScreenTexture(k), W: SW, H: SH, r: 0.035, corner: 0.16,
+      map: maps[k], W: SW, H: SH, r: bevel, corner,
       accent: ACCENT ? ACCENT.hex : 0x2f6dff, shared: glassPass.uniforms,
     });
     const mesh = new THREE.Mesh(paneGeo, mat);

@@ -135,12 +135,12 @@ const WAVES = (() => {
 const PATHS = {
   desktop: {
     enter: [1.45, -0.08, -13.0, 1.45, 0.05, -0.04],
-    focus: [0.27, 0.0, -9.6, -0.10, 0.0, 0.0],
+    focus: [0.40, 0.045, -9.6, -0.07, -0.015, 0.0],
     exit: [-1.45, 0.12, -12.0, -1.45, -0.05, 0.04],
   },
   mobile: {
     enter: [1.6, -0.12, -14.0, 1.45, 0.05, -0.04],
-    focus: [0.0, 0.27, -10.5, 0.0, 0.0, 0.0],
+    focus: [0.0, 0.22, -10.5, 0.0, 0.0, 0.0],
     exit: [-1.6, 0.5, -13.0, -1.45, -0.05, 0.04],
   },
 };
@@ -165,7 +165,7 @@ export function serviceState(i, T) {
 // Pane follows its scroll-driven target through a slightly under-damped spring: it carries a little
 // weight and settles, instead of being glued to the scrollbar.
 const OMEGA = 10;
-const ZETA = 0.78;
+const ZETA = 0.77;
 
 export function placeScreen(screen, i, T, camera, { mobile, velocity, motion, dt = 1 / 60, snap = false }) {
   const path = mobile ? PATHS.mobile : PATHS.desktop;
@@ -207,6 +207,10 @@ export function placeScreen(screen, i, T, camera, { mobile, velocity, motion, dt
   // inertia: a quick scroll leans the pane a few degrees, the spring brings it back
   const v = motion ? velocity : 0;
   _target[3] = lerp(a[3], b[3], kr) + clamp(v * 0.22, -0.14, 0.14);
+  if (motion && u > -0.27 && u < 0.09) {
+    const settle = (u + 0.27) / 0.36;
+    _target[3] -= 0.115 * Math.sin(Math.PI * settle) ** 2;
+  }
   _target[4] = lerp(a[4], b[4], kr) - clamp(v * 0.06, -0.04, 0.04);
   _target[5] = lerp(a[5], b[5], kr);
 
@@ -241,7 +245,7 @@ export function placeScreen(screen, i, T, camera, { mobile, velocity, motion, dt
   _q.setFromEuler(_e);
   screen.mesh.position.copy(_p).applyMatrix4(camera.matrixWorld);
   screen.mesh.quaternion.copy(camera.quaternion).multiply(_q);
-  const sizeK = mobile ? Math.min(1.0, (halfW * 2 * 0.92) / screen.W) : 1;
+  const sizeK = Math.min(1, (halfW * 2 * (mobile ? 0.91 : 0.55)) / screen.W);
   screen.mesh.scale.setScalar(sizeK);
   // nearer panes draw last
   screen.mesh.renderOrder = Math.round(1000 - Math.abs(z) * 10);
@@ -251,10 +255,10 @@ export function placeScreen(screen, i, T, camera, { mobile, velocity, motion, dt
   m.uViewToWorld.value.setFromMatrix4(_m4.makeRotationFromQuaternion(camera.quaternion));
   m.uPaneView.value.copy(_p);
   m.uScale.value = sizeK;
-  m.uOpacity.value = motion ? 1 : still;
+  m.uOpacity.value = motion ? s.opacity : still;
   m.uReveal.value = motion ? s.reveal : 1;
   m.uFocus.value = s.focus;
   m.uEdge.value = 1 + 1.2 * (1 - s.focus);
-  m.uSheen.value = 0.06 + 0.3 * (1 - s.focus);
+  m.uSheen.value = 0.027 + 0.22 * (1 - s.focus);
   return s;
 }

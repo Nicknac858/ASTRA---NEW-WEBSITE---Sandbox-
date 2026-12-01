@@ -13,14 +13,15 @@ import { FOG } from './glsl.js';
 import { fogUniforms } from './materials.js';
 
 export class GlassPass extends Pass {
-  constructor(glassScene, camera, { type = THREE.UnsignedByteType, scale = 0.25, kernel = KernelSize.LARGE } = {}) {
+  constructor(glassScene, camera, { type = THREE.UnsignedByteType, scale = 0.25, kernel = KernelSize.LARGE, liveBlur = true } = {}) {
     super('GlassPass', glassScene, camera);
     this.needsSwap = true;
-    this.blur = new KawaseBlurPass({ kernelSize: kernel, resolutionScale: scale });
-    this.backdrop = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, type });
-    this.backdrop.texture.name = 'Glass.Backdrop';
+    this.blur = liveBlur ? new KawaseBlurPass({ kernelSize: kernel, resolutionScale: scale }) : null;
+    this.backdrop = liveBlur ? new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, type }) : null;
+    if (this.backdrop) this.backdrop.texture.name = 'Glass.Backdrop';
     this.uniforms = {
-      tBackdrop: { value: this.backdrop.texture },
+      tBackdrop: { value: this.backdrop?.texture ?? null },
+      uLiveBackdrop: { value: liveBlur ? 1 : 0 },
       uResolution: { value: new THREE.Vector2(1, 1) },
     };
     // full-frame copy of the scene, drawn first in the same call as the panes (vertex shader ignores the camera)
@@ -40,6 +41,7 @@ export class GlassPass extends Pass {
   }
 
   initialize(renderer, alpha, frameBufferType) {
+    if (!this.blur) return;
     this.blur.initialize(renderer, alpha, frameBufferType);
     // blur in the scene's own (half-float) format, so dark gradients behind the glass don't band
     if (frameBufferType !== undefined) {
@@ -48,22 +50,24 @@ export class GlassPass extends Pass {
   }
 
   render(renderer, inputBuffer, outputBuffer) {
-    this.blur.render(renderer, inputBuffer, this.backdrop);
+    this.blur?.render(renderer, inputBuffer, this.backdrop);
     this.copy.material.uniforms.tFrame.value = inputBuffer.texture;
     renderer.setRenderTarget(this.renderToScreen ? null : outputBuffer);
     renderer.render(this.scene, this.camera);
   }
 
   setSize(width, height) {
-    this.blur.setSize(width, height);
-    const r = this.blur.resolution;
-    this.backdrop.setSize(r.width, r.height);
+    if (this.blur) {
+      this.blur.setSize(width, height);
+      const r = this.blur.resolution;
+      this.backdrop.setSize(r.width, r.height);
+    }
     this.uniforms.uResolution.value.set(width, height);
   }
 
   dispose() {
-    this.blur.dispose();
-    this.backdrop.dispose();
+    this.blur?.dispose();
+    this.backdrop?.dispose();
     this.copy.geometry.dispose();
     this.copy.material.dispose();
     super.dispose();
@@ -130,6 +134,7 @@ export function glassMaterial({ map, W, H, r, corner, accent = 0x2f6dff, shared 
     fragmentShader: /* glsl */ `
       uniform sampler2D map;
       uniform sampler2D tBackdrop;
+      uniform float uLiveBackdrop;
       uniform vec2 uResolution;
       uniform vec2 uSize;
       uniform float uR, uCorner, uScale, uReveal, uFocus, uOpacity, uEdge, uSheen;
@@ -159,7 +164,7 @@ export function glassMaterial({ map, W, H, r, corner, accent = 0x2f6dff, shared 
         float ring = exp(-re * re);
         float roof = smoothstep(0.55, 1.0, up);
         vec3 c = vec3(0.50, 0.70, 1.0) * (cols * 1.6 + ring * 0.55 + roof * 0.35);
-        c += uAccent * 0.16 * smoothstep(0.0, -0.5, up);
+        c += uAccent * 0.16 * (1.0 - smoothstep(-0.5, 0.0, up));
         return c;
       }
 
@@ -173,7 +178,8 @@ export function glassMaterial({ map, W, H, r, corner, accent = 0x2f6dff, shared 
         vec2 g2 = (q2.x > 0.0 && q2.y > 0.0) ? normalize(q2) : (q2.x > q2.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
         g2 *= vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
         float out2 = max(d2, 0.0);
-        vec3 nObj = normalize(vec3(g2 * out2, p.z));
+        vec3 faceNormal = vec3(g2 * out2, p.z);
+        vec3 nObj = faceNormal / max(length(faceNormal), 1e-6);
         float rim = clamp(out2 / uR, 0.0, 1.0);          // 0 across the flat face, 1 at the outer edge
 
         vec3 n = normalize(uObjToView * nObj);
@@ -187,7 +193,7 @@ export function glassMaterial({ map, W, H, r, corner, accent = 0x2f6dff, shared 
         vec2 suv = gl_FragCoord.xy / uResolution;
         vec2 off = n.xy * (0.006 + 0.05 * rim * rim);
         vec3 back = vec3(0.05, 0.06, 0.1);
-        if (uKill.w < 0.5) back = texture2D(tBackdrop, suv - off).rgb;
+        if (uLiveBackdrop > 0.5 && uKill.w < 0.5) back = texture2D(tBackdrop, clamp(suv - off, 0.001, 0.999)).rgb;
         vec3 col = back * vec3(0.60, 0.68, 0.84) + vec3(0.008, 0.013, 0.026) * (0.6 + 0.4 * suv.y);
 
         // content on the face; its transparent parts let the glass show through
@@ -196,8 +202,19 @@ export function glassMaterial({ map, W, H, r, corner, accent = 0x2f6dff, shared 
         float diag = cuv.x * 0.82 + (1.0 - cuv.y) * 0.18;
         float wipe = uReveal * 1.25 - 0.1;
         float rev = smoothstep(diag - 0.02, diag, wipe) * face;
-        vec4 c = texture2D(map, cuv);                     // premultiplied alpha
-        col = col * (1.0 - c.a * rev) + c.rgb * 1.15 * rev * (0.62 + 0.38 * uFocus);
+        // The image sits behind a clear perimeter. At a grazing angle its edge moves
+        // against the bevel, like a print laminated a few millimetres below glass.
+        vec2 border = vec2(0.033, 0.055);
+        vec2 printUv = (cuv - border) / (1.0 - 2.0 * border);
+        printUv += n.xy * vec2(0.012, 0.018);
+        vec2 within = min(printUv, 1.0 - printUv);
+        float inside = min(within.x, within.y);
+        float aa = max(fwidth(inside), 0.0002);
+        float inset = smoothstep(-aa, aa, inside);
+        vec3 printColor = texture2D(map, clamp(printUv, 0.001, 0.999)).rgb;
+        col = mix(col, printColor * (0.74 + 0.30 * uFocus), inset * rev);
+        float insetLine = (1.0 - smoothstep(aa, aa * 2.8, abs(inside))) * face;
+        col += vec3(0.23, 0.33, 0.48) * insetLine * rev;
         // the content powers on behind a crisp hairline
         float wipeLine = (1.0 - smoothstep(0.0, max(fwidth(diag), 1e-6) * 1.5, abs(diag - wipe - 0.01))) * step(uReveal, 0.98) * face;
         col += vec3(0.45, 0.68, 1.0) * wipeLine;
@@ -217,7 +234,7 @@ export function glassMaterial({ map, W, H, r, corner, accent = 0x2f6dff, shared 
 
         // light-pipe edge: glass edges glow; cool on top, picking up the accent underneath
         float upW = (uViewToWorld * n).y;
-        vec3 edgeCol = mix(vec3(0.62, 0.86, 1.0), uAccent * 1.4, smoothstep(0.2, -0.7, upW) * 0.8);
+        vec3 edgeCol = mix(vec3(0.62, 0.86, 1.0), uAccent * 1.4, (1.0 - smoothstep(-0.7, 0.2, upW)) * 0.8);
         if (uKill.z < 0.5) col += edgeCol * (rim * sqrt(rim)) * (0.55 + 1.6 * fres) * uEdge;
         // a crisp lip where the flat face rolls into the edge
         float lip = 1.0 - smoothstep(0.0, max(fwidth(d2), 1e-6) * 1.6, abs(d2 + 0.004));
