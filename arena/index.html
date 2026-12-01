@@ -3,12 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#070913" />
+    <link rel="stylesheet" href="/src/style.css" />
     <meta name="color-scheme" content="dark" />
     <!-- concept preview with placeholder footage: keep it out of search results until launch -->
     <meta name="robots" content="noindex" />
     <title>Higher Rank — Web design, marketing and live events</title>
-    <meta name="description" content="Higher Rank designs websites, runs marketing and produces live events, including esports tournaments it produces and sponsors from 2027." />
+    <meta name="description" content="Higher Rank is a consulting and marketing studio for web design, campaigns, live events and esports. Launching in 2027." />
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -28,16 +29,16 @@
         <span class="menu-pill" aria-hidden="true"></span>
         <a href="#services" data-section="services">Services</a>
         <a href="#events" data-section="events">Events</a>
-        <a class="cta" href="#contact">Discuss your project</a>
+        <a class="cta" href="#contact" data-section="contact">Discuss your project</a>
         <span class="menu-progress" aria-hidden="true"></span>
       </nav>
     </header>
 
-    <main id="main">
-      <section class="hero" id="top" aria-labelledby="hero-title">
+    <main id="main" tabindex="-1">
+      <section class="hero" id="top" tabindex="-1" aria-labelledby="hero-title">
         <div class="hero-row">
           <div class="hero-copy">
-            <p class="lede">We build websites, run marketing and produce live events, including esports tournaments we produce and sponsor, starting in 2027.</p>
+            <p class="lede">A consulting and marketing studio for websites, campaigns and live events. Launching in 2027.</p>
             <div class="actions">
               <a class="btn primary" href="#contact">Discuss your project</a>
               <a class="btn ghost" href="#services">What we do</a>
@@ -51,28 +52,32 @@
         </h1>
       </section>
 
-      <section class="services" id="services" aria-label="What we do">
-        <div class="pin">
-          <article class="svc" data-svc="0">
-            <h2>Web design</h2>
-            <p>Websites planned, designed and built from the first sketch to launch, with structure, speed and search basics handled.</p>
-          </article>
-          <article class="svc" data-svc="1">
-            <h2>Marketing</h2>
-            <p>Campaigns, content and social that put your brand in front of the right people, with straight reporting on what worked.</p>
-          </article>
-          <article class="svc" data-svc="2">
-            <h2>Live events &amp; esports</h2>
-            <p>Live events from format to final round. From 2027, esports tournaments that we produce and sponsor ourselves.</p>
-          </article>
+      <section class="chapter web" id="services" tabindex="-1" aria-labelledby="web-title">
+        <div class="svc">
+          <h2 id="web-title">Web design</h2>
+          <p>We plan the pages, design the interface and build the site, from the first sketch to launch.</p>
         </div>
-        <span class="anchor" id="events" aria-hidden="true"></span>
+        <figure class="fallback-feed"><img src="/src/media/fold.webp" loading="lazy" width="1120" height="630" alt="Placeholder website concept for an architecture journal, Fold." /></figure>
+      </section>
+      <section class="chapter marketing" id="marketing" tabindex="-1" aria-labelledby="marketing-title">
+        <div class="svc">
+          <h2 id="marketing-title">Marketing</h2>
+          <p>We shape the campaign, create the content and track which channels bring people to you.</p>
+        </div>
+        <figure class="fallback-feed"><img src="/src/media/soundcheck.webp" loading="lazy" width="1120" height="630" alt="Placeholder campaign concept for headphones, Sound check." /></figure>
+      </section>
+      <section class="chapter events" id="events" tabindex="-1" aria-labelledby="events-title">
+        <div class="svc">
+          <h2 id="events-title">Live events <span>&amp; esports</span></h2>
+          <p>We take live events from the show format to the final round. In 2027, we’ll produce and sponsor esports tournaments.</p>
+        </div>
+        <figure class="fallback-feed"><img src="/src/media/rehearsal.webp" loading="lazy" width="1120" height="630" alt="Placeholder broadcast still from the Higher Rank digital arena rehearsal." /></figure>
       </section>
 
-      <section class="close" id="contact" aria-labelledby="close-title">
+      <section class="close" id="contact" tabindex="-1" aria-labelledby="close-title">
         <div class="close-inner">
-          <h2 id="close-title">Let's talk about what you're building.</h2>
-          <p>Tell us where you are and where you want to go. We'll reply with a clear next step.</p>
+          <h2 id="close-title">What are you building?</h2>
+          <p>Tell us about your website, campaign or event.</p>
           <div class="actions">
             <a class="btn primary" href="mailto:N.Young@HigherRankMedia.com?subject=Project%20enquiry">Discuss your project</a>
             <a class="email" href="mailto:N.Young@HigherRankMedia.com">N.Young@HigherRankMedia.com</a>
@@ -80,7 +85,7 @@
         </div>
         <footer class="foot">
           <span>© 2026 Higher Rank</span>
-          <span>Concept preview, stage one. Screens show placeholder content.</span>
+          <span>Concept preview. The screens show illustrative work.</span>
         </footer>
       </section>
     </main>

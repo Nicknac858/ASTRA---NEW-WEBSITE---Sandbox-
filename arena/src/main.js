@@ -1,4 +1,3 @@
-import './style.css';
 import * as THREE from 'three';
 import {
   EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode,
@@ -44,8 +43,6 @@ const PAGE_DIAG = new Set(location.hash.slice(1).split(/[-+_,]/));
 if (PAGE_DIAG.has('noblur')) html.classList.add('diag-noblur');
 if (PAGE_DIAG.has('flat')) html.classList.add('diag-flat');
 const probe = document.querySelector('.probe');
-const svcEls = [...document.querySelectorAll('.svc')];
-const heroEl = document.querySelector('.hero');
 const giantEl = document.querySelector('.giant');
 const faceEls = [...document.querySelectorAll('.giant .face')];
 const pillEl = document.querySelector('.menu-pill');
@@ -63,7 +60,7 @@ function fitGiant() {
     el.style.fontSize = '100px';
     const prev = el.style.display;
     el.style.display = 'inline-block';
-    const w = el.getBoundingClientRect().width;
+    const w = el.offsetWidth;
     el.style.display = prev;
     if (w > 0 && avail > 0) el.style.fontSize = `${(100 * avail) / w}px`;
   });
@@ -74,21 +71,6 @@ addEventListener('resize', fitGiant);
 
 // ---------- scroll ----------
 let unit = probe.offsetHeight || innerHeight;
-function scrollToY(y) {
-  window.scrollTo({ top: y, behavior: MOTION && !TEST ? 'smooth' : 'instant' });
-}
-document.addEventListener('click', (e) => {
-  const a = e.target.closest('a[href^="#"]');
-  if (!a) return;
-  const id = a.getAttribute('href');
-  if (id === '#main') return;
-  const el = id === '#top' ? null : document.querySelector(id);
-  if (id !== '#top' && !el) return;
-  e.preventDefault();
-  scrollToY(id === '#top' ? 0 : el.getBoundingClientRect().top + window.scrollY);
-  try { history.replaceState(null, '', id); } catch (err) { /* sandboxed frame */ }
-});
-
 // ---------- glass glint: the highlight on glass and gloss follows the pointer ----------
 if (matchMedia('(pointer: fine)').matches) {
   document.querySelectorAll('.menu, .menu a.cta, .btn').forEach((el) => {
@@ -126,14 +108,13 @@ function placePill(active) {
     else a.removeAttribute('aria-current');
   });
   const a = navLinks.find((l) => l.dataset.section === active);
-  if (!a || !a.offsetParent) { pillEl.style.opacity = '0'; return; }
+  if (!a || !a.offsetParent || active === 'contact') { pillEl.style.opacity = '0'; return; }
   pillEl.style.width = `${a.offsetWidth}px`;
   pillEl.style.transform = `translateX(${a.offsetLeft}px)`;
   pillEl.style.opacity = '1';
 }
 addEventListener('resize', () => placePill(lastActive));
 function updateDOM(T, elapsed = 99) {
-  const mobile = mobileMQ.matches;
   // title: tilts back into the arena as the hero scrolls away, light sweeps across the face
   const hp = Math.min(1, Math.max(0, T / 0.62));
   const tilt = MOTION ? 34 * Math.pow(hp, 1.3) : 0;
@@ -147,23 +128,14 @@ function updateDOM(T, elapsed = 99) {
     lastSweep = sweep;
   }
   // nav: which section you're in, and how far through the story
-  const active = T >= 0.55 && T < 2.5 ? 'services' : T >= 2.5 && T < 3.55 ? 'events' : null;
+  const active = T >= 3.55 ? 'contact' : T >= 2.55 ? 'events' : T >= 0.55 ? 'services' : null;
   if (active !== lastActive) { placePill(active); lastActive = active; }
   const prog = Math.min(1, Math.max(0, T / 4));
   if (Math.abs(prog - lastProg) > 0.002) {
     progEl.style.transform = `scaleX(${prog.toFixed(3)})`;
     lastProg = prog;
   }
-  let side = 0;
-  svcEls.forEach((el, i) => {
-    const s = serviceState(i, T);
-    side = Math.max(side, s.text);
-    const y = MOTION ? -s.u * (mobile ? 50 : 90) : 0;
-    el.style.opacity = s.text.toFixed(3);
-    el.style.transform = mobile ? `translate3d(0, ${y.toFixed(1)}px, 0)` : `translate3d(0, calc(-50% + ${y.toFixed(1)}px), 0)`;
-  });
-  const heroFade = 1 - Math.min(1, Math.max(0, (T - 0.22) / 0.42));
-  heroEl.style.opacity = heroFade.toFixed(3);
+  const side = THREE.MathUtils.smoothstep(T, 0.42, 0.88) * (1 - THREE.MathUtils.smoothstep(T, 3.25, 3.78));
   const bottom = 1 - 0.6 * Math.min(1, Math.max(0, T - 0.35) / 0.6) + 0.6 * Math.min(1, Math.max(0, T - 3.3) / 0.6);
   const key = `${side.toFixed(3)}|${bottom.toFixed(3)}`;
   if (key !== lastDom) {
