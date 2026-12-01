@@ -192,9 +192,9 @@ class GrainEffect extends Effect {
         float n = gh(floor(uv * resolution) + floor(fract(time * 24.0) * 97.0)) - 0.5;
         s += n * uAmount;
         vec2 q = (uv - vec2(0.0, 1.0)) * vec2(aspect, 1.0);
-        s += vec3(0.008, 0.030, 0.055) * uHaze * smoothstep(1.15, 0.0, length(q));
+        s += vec3(0.008, 0.030, 0.055) * uHaze * (1.0 - smoothstep(0.0, 1.15, length(q)));
         vec2 q2 = (uv - vec2(1.0, 0.0)) * vec2(aspect, 1.0);
-        s += vec3(0.0, 0.016, 0.045) * uHaze * smoothstep(1.0, 0.0, length(q2));
+        s += vec3(0.0, 0.016, 0.045) * uHaze * (1.0 - smoothstep(0.0, 1.0, length(q2)));
         outputColor = vec4(pow(max(s, vec3(0.0)), vec3(2.2)), inputColor.a);
       }
     `, {
@@ -377,18 +377,19 @@ async function boot() {
   let velocity = 0;
   let startTime = null;
 
-  function renderFrame({ T, time, elapsed, dt }) {
+  function renderFrame({ T, time, elapsed, dt, plates = false }) {
     const mobile = camera.aspect < 0.9 || mobileMQ.matches;
-    const power = powerAt(elapsed, !MOTION);
+    const power = powerAt(elapsed, !MOTION || T > 0.20);
     pointer.x = damp(pointer.x, pointer.tx, 2.5, dt);
     pointer.y = damp(pointer.y, pointer.ty, 2.5, dt);
     const focusDist = placeCamera(camera, MOTION ? T : 0, { mobile, time, pointer, motion: MOTION });
     camera.updateMatrixWorld();
     screens.forEach((s, i) => placeScreen(s, i, T, camera, { mobile, velocity, motion: MOTION, dt, snap: TEST }));
-    glassPass.enabled = screens.some((s) => s.mesh.visible);
+    glassPass.enabled = !plates && screens.some((s) => s.mesh.visible);
     let screenFocus = 0;
     for (let i = 0; i < 3; i++) screenFocus = Math.max(screenFocus, serviceState(i, T).focus);
-    power.screenFocus = screenFocus;
+    power.screenFocus = plates ? 0 : screenFocus;
+    power.booths = serviceState(2, T).focus;
     arena.update({ time, power, motion: MOTION ? 1 : 0, camera, viewHeight: viewH, pixelRatio: renderer.getPixelRatio() });
     arena.anim.dust.material.uniforms.uFocus.value = focusDist;
     arena.anim.dust.material.uniforms.uAperture.value = (mobile ? 26 : 38) * (viewH / 1000);
@@ -462,9 +463,9 @@ async function boot() {
     window.__hr = {
       quality: q,
       screens,
-      renderAt({ T = 0, time = 12, elapsed = 12, frames = 2, vel = 0 } = {}) {
+      renderAt({ T = 0, time = 12, elapsed = 12, frames = 2, vel = 0, plates = false } = {}) {
         velocity = vel;
-        for (let i = 0; i < frames; i++) renderFrame({ T, time: time + i / 60, elapsed: elapsed + i / 60, dt: 1 / 60 });
+        for (let i = 0; i < frames; i++) renderFrame({ T, time: time + i / 60, elapsed: elapsed + i / 60, dt: 1 / 60, plates });
         updateDOM(T, elapsed);
         return true;
       },
@@ -472,6 +473,7 @@ async function boot() {
     window.__hrReady = true;
     return;
   }
+  renderFrame({ T: camT, time: 0, elapsed: 0, dt: 1 / 60 });
   html.classList.add('gl-ready');
   if (location.hash === '#bench') { runBench(); return; }
   raf = requestAnimationFrame(loop);

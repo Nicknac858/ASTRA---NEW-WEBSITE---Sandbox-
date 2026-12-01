@@ -786,7 +786,7 @@ export function buildArena({ quality, renderer, accent = null }) {
   const tmpQ = new THREE.Quaternion();
   const PI2 = Math.PI / 2;
 
-  function aimBeams(time, motion) {
+  function aimBeams(time, motion, power) {
     const tm = time * motion;
     let poolIdx = 0;
     const pools = floorMat.uniforms.uPools.value;
@@ -805,6 +805,13 @@ export function buildArena({ quality, renderer, accent = null }) {
       } else {
         const tt = b.t + Math.PI + 0.25 * Math.sin(tm * 0.05 + b.seed);
         b.target.copy(polar(9 + 3 * Math.sin(tm * 0.04 + b.seed), tt, 0));
+      }
+      // A paired cross-light finds the emblem first, then follows the players for the booth shot.
+      if (b.kind === 'spot' && !b.toCrowd && b.i % 4 === 0) {
+        const side = b.i % 8 === 0 ? 1 : -1;
+        const lock = Math.max(1 - power.crowd, power.booths || 0);
+        tmpV.set(side * (0.85 + 3.8 * (power.booths || 0)), DIM.stageH + 0.9, -0.3);
+        b.target.lerp(tmpV, lock * 0.92);
       }
       b.dir.subVectors(b.target, b.pos);
       b.len = b.dir.length();
@@ -847,19 +854,18 @@ export function buildArena({ quality, renderer, accent = null }) {
     floorMat.uniforms.uRings.value = P.rings;
     floorMat.uniforms.uCamPos.value.copy(camera.position);
 
-    const flick = P.desks < 1 ? (Math.sin(time * 61.0) > 0.2 ? 1 : 0.35) : 1;
+    const flick = 0.94 + 0.06 * P.desks;
     anim.monitors.color.setScalar(1.35 * P.desks * flick);
     anim.chairPiping.emissiveIntensity = 0.6 * P.desks;
     anim.keyboards.color.setScalar(0.9 * P.desks * flick);
 
     halo.rotation.y = time * 0.035 * motion;
 
-    aimBeams(time, motion);
-    const nb = anim.beams.length;
+    aimBeams(time, motion, P);
     anim.beams.forEach((b, idx) => {
-      const local = THREE.MathUtils.clamp(P.beams * (nb + 6) - idx * 0.9, 0, 1);
-      const snap = local > 0 && local < 1 ? 1.0 + 1.6 * (1 - local) : 1.0;
-      b.power = local * snap;
+      const groupOrder = b.kind === 'spot' ? b.i % 4 : 4 + (idx % 3);
+      const local = THREE.MathUtils.smoothstep(P.beams * 2.0 - groupOrder * 0.11, 0, 1);
+      b.power = local;
       const base = b.kind === 'wash' ? 0.028 : 0.36;
       b.beam.material.uniforms.uIntensity.value = base * b.gain * b.power;
       b.beam.material.uniforms.uTime.value = time;
@@ -871,7 +877,11 @@ export function buildArena({ quality, renderer, accent = null }) {
       s.light.intensity = 2600 * (s.beam.power || 0);
     }
     anim.haloLight.intensity = 260 * P.halo;
-    anim.rim.intensity = 0.15 * P.haze;
+    anim.rim.intensity = 0.18 + 0.65 * P.rig;
+    metalFace.emissiveIntensity = 0.26 + 0.49 * P.rig;
+    cutEdge.emissiveIntensity = 0.08 + 0.30 * P.halo;
+    M.truss.emissive.setHex(0x254765);
+    M.truss.emissiveIntensity = 0.12 * P.rig;
     anim.pedestalBeam.material.uniforms.uIntensity.value = 0.32 * P.stage;
     anim.pedestalBeam.material.uniforms.uTime.value = time;
 

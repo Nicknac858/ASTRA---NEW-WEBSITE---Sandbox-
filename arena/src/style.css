@@ -61,10 +61,11 @@ a { color: inherit; }
 }
 html.gl-ready #gl { opacity: 1; }
 .poster {
-  position: fixed; inset: 0; z-index: 0; display: none;
+  position: fixed; inset: 0; z-index: 0;
   background: #000 url('./poster.jpg') center 42% / cover no-repeat;
 }
-html.no-gl .poster { display: block; }
+.gl-ready .poster { visibility: hidden; transition: visibility 0s 0.9s; }
+.no-gl .poster { visibility: visible; transition: none; }
 .probe { position: absolute; top: 0; left: 0; width: 1px; height: 100vh; height: 100svh; visibility: hidden; pointer-events: none; }
 
 .veil { position: fixed; inset: 0; pointer-events: none; z-index: 1; }

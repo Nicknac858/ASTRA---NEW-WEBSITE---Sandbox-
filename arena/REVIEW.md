@@ -24,3 +24,4 @@ Each row describes a runnable Git revision. Run `npm ci` and `npm run dev` in `a
 | Stage | Change and where to look | Material and verification |
 | --- | --- | --- |
 | Camera and stage | A double-chevron sculpture is bolted to a finned plinth. Web design approaches the floor, Marketing rises past the halo, and Events comes down beside the booths. Native scrolling drives camera position directly. | Existing screen art is still placeholder. Production build passes. Physical GPU and phone performance are unmeasured. |
+| Power-up | Reload at the top. The rig catches the first light, paired beams converge, the halo and fascia come on, and the bowl fills over about four seconds. Scrolling into a chapter immediately brings the venue to working light. | The first paint shows the venue while shaders compile. The desk cue uses a smooth ramp. Placeholder screens remain from the baseline at this stage. |

@@ -75,22 +75,23 @@ export function placeCamera(camera, T, { mobile, time, pointer, motion }) {
 
 // Power-up on arrival, seconds since the scene first rendered.
 const SCHEDULE = {
-  haze: [0.0, 1.6],
-  rings: [0.15, 1.5],
-  dust: [0.3, 2.2],
-  stage: [0.5, 1.2],
-  desks: [0.85, 0.7],
-  halo: [1.0, 1.25],
-  under: [1.2, 1.0],
-  ticker: [1.35, 1.2],
-  beams: [1.55, 1.5],
-  crowd: [1.9, 1.9],
+  haze: [0.0, 1.1],
+  rig: [0.08, 0.64],
+  rings: [0.12, 0.95],
+  dust: [0.45, 1.8],
+  beams: [0.48, 1.35],
+  stage: [0.92, 0.88],
+  desks: [1.12, 0.75],
+  halo: [1.28, 1.04],
+  under: [1.54, 0.88],
+  ticker: [1.72, 0.92],
+  crowd: [2.12, 1.62],
 };
 
 export function powerAt(elapsed, instant = false) {
   const p = {};
   for (const [key, [start, dur]] of Object.entries(SCHEDULE)) {
-    p[key] = instant ? 1 : clamp((elapsed - start) / dur, 0, 1);
+    p[key] = instant ? 1 : smooth(start, start + dur, elapsed);
   }
   // Crowd waves on an irregular schedule: different gaps, speeds, directions and spans.
   p.waveAngle = 0;
