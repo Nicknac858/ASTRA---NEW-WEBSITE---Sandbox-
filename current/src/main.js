@@ -26,7 +26,7 @@ dialog.addEventListener('close',()=>indexButton.focus({preventScroll:true}));
 function syncMotion(){html.classList.toggle('paused',paused);motionButton.textContent=paused?'Play motion':'Pause motion';motionButton.setAttribute('aria-pressed',String(paused));renderRequest();}
 motionButton.addEventListener('click',()=>{paused=!paused;syncMotion();});
 reduced.addEventListener('change',()=>{paused=reduceMotion();syncMotion();});
-document.getElementById('reset').addEventListener('click',()=>{window.scrollTo({top:0,behavior:'instant'});history.replaceState(null,'',location.pathname+location.search);renderRequest(true);});
+document.getElementById('reset').addEventListener('click',()=>{window.scrollTo({top:0,behavior:'instant'});renderRequest(true);});
 function measure(){tops=sections.map(s=>s.getBoundingClientRect().top+scrollY);renderRequest();}
 function progress(){
   const y=scrollY;for(let i=1;i<tops.length;i++)if(y<tops[i])return i-1+THREE.MathUtils.clamp((y-tops[i-1])/Math.max(1,tops[i]-tops[i-1]),0,1);

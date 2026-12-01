@@ -35,3 +35,8 @@ Physical GPU, integrated laptop and phone validation are not claimed.
 
 Initial source independently saved and verified on GitHub:
 5bdf76ffb63a3dd67e016c1a9547f972c6cfecf9.
+
+Public preview opened successfully from the standalone artifact. Confirmed live
+Canvas2D rendering and service navigation. Removed unnecessary URL rewriting from
+Reset after the preview host's external base URL caused a History SecurityError.
+Reset now changes only the view and installation clock.
