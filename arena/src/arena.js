@@ -203,6 +203,51 @@ export function buildArena({ quality, renderer, accent = null }) {
   stage.add(pedRing);
   anim.strips.push({ mat: pedRing.material, group: 'stage' });
 
+  // Two milled chevrons bolt to the centre plinth. The brushed flats and deep bevels
+  // give the broadcast cameras a recognisable subject from both sides of the floor.
+  const insignia = new THREE.Group();
+  insignia.rotation.y = -0.19;
+  insignia.position.y = DIM.stageH + 0.34;
+  const badge = new THREE.Shape();
+  badge.moveTo(-1.45, 0.0);
+  badge.lineTo(0, 1.00);
+  badge.lineTo(1.45, 0.0);
+  badge.lineTo(1.45, 0.40);
+  badge.lineTo(0, 1.42);
+  badge.lineTo(-1.45, 0.40);
+  badge.closePath();
+  const badgeShape = new THREE.ExtrudeGeometry(badge, {
+    depth: 0.24, bevelThickness: 0.055, bevelSize: 0.045, bevelSegments: 3, steps: 1,
+  });
+  badgeShape.translate(0, 0, -0.12);
+  const metalFace = new THREE.MeshStandardMaterial({
+    color: 0xb1c7e7, metalness: 0.80, roughness: 0.23, envMapIntensity: 1.5,
+    emissive: 0x263e77, emissiveIntensity: 0.55,
+  });
+  const cutEdge = new THREE.MeshStandardMaterial({
+    color: 0x6680b8, metalness: 0.85, roughness: 0.18,
+    emissive: ACC ?? 0x287aff, emissiveIntensity: 0.17,
+  });
+  for (const lift of [0.40, 1.19]) {
+    const vane = new THREE.Mesh(badgeShape, [metalFace, cutEdge]);
+    vane.position.y = lift;
+    insignia.add(vane);
+  }
+  const fittings = [];
+  for (const side of [-1, 1]) {
+    const upright = new THREE.BoxGeometry(0.10, 1.47, 0.13);
+    upright.translate(side * 0.78, 0.72, -0.24);
+    fittings.push(upright);
+  }
+  for (let i = 0; i < 32; i++) {
+    const fin = new THREE.BoxGeometry(0.034, 0.26, 0.19);
+    fin.translate(0, -0.18, 1.27);
+    fin.rotateY(i * TAU / 32);
+    fittings.push(fin);
+  }
+  insignia.add(new THREE.Mesh(merge(fittings), M.metal));
+  stage.add(insignia);
+
   // ---------- team booths ----------
   // Two five-seat team desks. Each seat: an esports racing chair, a thin-bezel monitor on a stand,
   // a backlit keyboard, mouse pad and mouse. Parts are built in a local frame (+z toward the player

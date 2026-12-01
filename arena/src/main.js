@@ -1,6 +1,5 @@
 import './style.css';
 import * as THREE from 'three';
-import Lenis from 'lenis';
 import {
   EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode,
   VignetteEffect, ChromaticAberrationEffect, Effect, EffectAttribute, BlendFunction,
@@ -72,13 +71,8 @@ addEventListener('resize', fitGiant);
 
 // ---------- scroll ----------
 let unit = probe.offsetHeight || innerHeight;
-let lenis = null;
-if (MOTION && !TEST) {
-  lenis = new Lenis({ lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.9, syncTouch: false, autoRaf: false });
-}
 function scrollToY(y) {
-  if (lenis) lenis.scrollTo(y, { duration: 1.8 });
-  else window.scrollTo({ top: y, behavior: MOTION ? 'smooth' : 'auto' });
+  window.scrollTo({ top: y, behavior: MOTION && !TEST ? 'smooth' : 'instant' });
 }
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]');
@@ -180,7 +174,6 @@ function fallback(reason) {
   html.classList.add('no-gl');
   html.dataset.fallback = reason;
   const loop = () => {
-    lenis?.raf(performance.now());
     updateDOM(window.scrollY / unit);
     requestAnimationFrame(loop);
   };
@@ -432,10 +425,9 @@ async function boot() {
     last = now;
     const dt = Math.min(0.1, Math.max(0.001, dtMs / 1000));
     if (pendingResize) { const force = pendingResize === 2; pendingResize = 0; resize(force); }
-    lenis?.raf(now);
     if (startTime === null) startTime = now;
     const targetT = window.scrollY / unit;
-    camT = MOTION ? damp(camT, targetT, 5.0, dt) : targetT;
+    camT = THREE.MathUtils.clamp(targetT, 0, 4);
     velocity = damp(velocity, (camT - prevT) / dt, 8, dt);
     prevT = camT;
     renderFrame({ T: camT, time: now / 1000, elapsed: (now - startTime) / 1000, dt });

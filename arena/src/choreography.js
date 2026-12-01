@@ -16,18 +16,18 @@ const smooth = (a, b, x) => {
 // ox/oy: frame offset as a fraction of the view (negative ox moves the arena right).
 const KEYS = {
   desktop: [
-    { th: 0, r: 33.0, y: 6.6, ty: 4.2, fov: 40, ox: -0.085, oy: 0 },
-    { th: 26, r: 22.5, y: 4.6, ty: 6.4, fov: 41, ox: 0, oy: 0 },
-    { th: 64, r: 20.5, y: 6.2, ty: 7.0, fov: 41, ox: 0, oy: 0 },
-    { th: 106, r: 21.0, y: 8.2, ty: 6.8, fov: 41, ox: 0, oy: 0 },
-    { th: 150, r: 27.0, y: 21.0, ty: 3.6, fov: 44, ox: -0.17, oy: 0.06 },
+    { th: -9, r: 31, y: 5.4, ty: 3.9, tx: 0, tz: 0, fov: 42, ox: -0.095, oy: 0 },
+    { th: 24, r: 19.8, y: 3.8, ty: 4.7, tx: -0.5, tz: 0, fov: 42, ox: -0.055, oy: 0 },
+    { th: 74, r: 22, y: 12.6, ty: 6.6, tx: 0, tz: 0, fov: 44, ox: -0.035, oy: 0 },
+    { th: 119, r: 12.8, y: 3.9, ty: 2.1, tx: 2.7, tz: -0.3, fov: 48, ox: 0.04, oy: 0 },
+    { th: 161, r: 29, y: 23, ty: 3.8, tx: 0, tz: 0, fov: 46, ox: -0.14, oy: 0.025 },
   ],
   mobile: [
-    { th: 0, r: 41.0, y: 9.0, ty: 5.2, fov: 58, ox: 0, oy: 0.15 },
-    { th: 26, r: 31.0, y: 6.4, ty: 7.0, fov: 58, ox: 0, oy: 0.12 },
-    { th: 64, r: 29.5, y: 7.4, ty: 7.4, fov: 58, ox: 0, oy: 0.12 },
-    { th: 106, r: 30.0, y: 9.0, ty: 7.2, fov: 58, ox: 0, oy: 0.12 },
-    { th: 150, r: 34.0, y: 24.0, ty: 3.0, fov: 58, ox: 0, oy: 0.2 },
+    { th: -9, r: 35, y: 7.2, ty: 5.3, tx: 0, tz: 0, fov: 58, ox: 0, oy: 0.12 },
+    { th: 24, r: 26, y: 4.5, ty: 5.7, tx: 0, tz: 0, fov: 57, ox: 0, oy: 0.08 },
+    { th: 74, r: 27, y: 16, ty: 6, tx: 0, tz: 0, fov: 58, ox: 0, oy: 0.09 },
+    { th: 119, r: 17, y: 4.9, ty: 2.7, tx: 2.5, tz: 0, fov: 56, ox: 0, oy: 0.12 },
+    { th: 161, r: 32, y: 24, ty: 3.6, tx: 0, tz: 0, fov: 59, ox: 0, oy: 0.17 },
   ],
 };
 
@@ -59,7 +59,7 @@ export function placeCamera(camera, T, { mobile, time, pointer, motion }) {
   const th = THREE.MathUtils.degToRad(k.th + Math.sin(time * 0.06) * 1.6 * drift + pointer.x * 1.8 * drift);
   const y = k.y + Math.sin(time * 0.09) * 0.18 * drift - pointer.y * 0.35 * drift;
   camera.position.set(k.r * Math.sin(th), y, k.r * Math.cos(th));
-  _look.set(pointer.x * 0.6 * drift, k.ty + pointer.y * 0.25 * drift, 0);
+  _look.set(k.tx + pointer.x * 0.40 * drift, k.ty + pointer.y * 0.18 * drift, k.tz);
   camera.lookAt(_look);
   // Frame offsets as a small turn of the camera rather than a lens shift: a shifted
   // frustum breaks the mirrored camera used for the floor reflection.
