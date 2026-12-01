@@ -35,24 +35,24 @@ export function startCompatibility(opts){
   function cables(gather,mirror=false){
     const segs=96,records=[];
     for(let f=0;f<2;f++)for(let i=0;i<segs;i++){
-      const t=(i+.5)/segs,p=project(currentPoint(t,f,0,time,gather,!paused()),mirror);if(p)records.push({f,i,z:p.z});
+      const t=(i+.5)/segs,p=project(currentPoint(t,f,0,time,gather,!reduced()),mirror);if(p)records.push({f,i,z:p.z});
     }
     records.sort((a,b)=>b.z-a.z);
     ctx.lineCap='round';
     for(const {f,i} of records){
       const a=i/segs,b=(i+1)/segs;
-      const ca=project(currentPoint(a,f,0,time,gather,!paused()),mirror),cb=project(currentPoint(b,f,0,time,gather,!paused()),mirror);if(!ca||!cb)continue;
+      const ca=project(currentPoint(a,f,0,time,gather,!reduced()),mirror),cb=project(currentPoint(b,f,0,time,gather,!reduced()),mirror);if(!ca||!cb)continue;
       const alpha=mirror?.18:1;
-      stroke(ca,cb,`rgba(5,7,17,${alpha})`,ca.s*.65);
       for(let j=0;j<18;j++){
-        const lane=(j-8.5)/8.5,pa=project(currentPoint(a,f,lane,time,gather,!paused()),mirror),pb=project(currentPoint(b,f,lane,time,gather,!paused()),mirror);
+        const lane=(j-8.5)/8.5,pa=project(currentPoint(a,f,lane,time,gather,!reduced()),mirror),pb=project(currentPoint(b,f,lane,time,gather,!reduced()),mirror);
         if(!pa||!pb)continue;
         const d=Math.abs(((a-time*.13+j*.137+f*.31)%1+1)%1-.5),pulse=Math.exp(-d*d*1900)+Math.exp(-d*d*180)*.23;
         const armor=j===0||j===17||j===8;
-        if(armor){stroke(pa,pb,`rgba(${f?63:38},${f?40:59},${f?98:99},${alpha})`,Math.max(1.2,pa.s*.06));stroke(pa,pb,`rgba(120,135,191,${alpha*.3})`,.6);}
+        if(armor){stroke(pa,pb,`rgba(7,10,20,${alpha})`,Math.max(1.7,pa.s*.07));stroke(pa,pb,`rgba(${f?103:58},${f?68:91},${f?151:155},${alpha})`,Math.max(1.2,pa.s*.045));stroke(pa,pb,`rgba(165,181,235,${alpha*.6})`,.6);}
         else {
-          const white=j%6===0,red=f?163:65,green=f?72:123,blue=255;
-          stroke(pa,pb,`rgba(${white?177:red},${white?190:green},${blue},${alpha*.73})`,Math.max(.65,pa.s*.014));
+          const white=j%6===0,red=f?189:80,green=f?108:156,blue=255;
+          stroke(pa,pb,`rgba(${red},${green},255,${alpha*.13})`,Math.max(2,pa.s*.05));
+          stroke(pa,pb,`rgba(${white?211:red},${white?222:green},${blue},${alpha*.95})`,Math.max(.8,pa.s*.018));
           if(pulse>.15)stroke(pa,pb,`rgba(${195+Math.round(pulse*20)},${207+Math.round(pulse*20)},255,${Math.min(.95,pulse*.75)*alpha})`,Math.max(.6,pa.s*.018));
         }
       }
@@ -61,7 +61,7 @@ export function startCompatibility(opts){
   function photons(gather){
     ctx.globalCompositeOperation='lighter';
     for(let i=0;i<150;i++){
-      const rand=Math.abs(Math.sin(i*97.31)*13597.31)%1,t=(i*.61803398875+time*(.06+rand*.09))%1,p=project(currentPoint(t,i%2,Math.sin(i*31.7)*.94,time,gather,!paused()));if(!p)continue;
+      const rand=Math.abs(Math.sin(i*97.31)*13597.31)%1,t=(i*.61803398875+time*(.06+rand*.09))%1,p=project(currentPoint(t,i%2,Math.sin(i*31.7)*.94,time,gather,!reduced()));if(!p)continue;
       const radius=.6+rand*1.1;
       ctx.fillStyle=i%2?'rgba(178,112,255,.65)':'rgba(142,190,255,.75)';ctx.beginPath();ctx.arc(p.x,p.y,radius,0,TAU);ctx.fill();
       if(i%8===0){const glow=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,13);glow.addColorStop(0,'rgba(131,160,255,.2)');glow.addColorStop(1,'rgba(75,75,255,0)');ctx.fillStyle=glow;ctx.fillRect(p.x-13,p.y-13,26,26);}

@@ -12,10 +12,12 @@ import eventImage from './media/rehearsal.webp';
 import { startCompatibility } from './compatibility.js';
 
 const params=new URLSearchParams(location.search),html=document.documentElement;
+html.classList.remove('no-js');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'),narrow=matchMedia('(max-width: 760px)');
 const sections=[...document.querySelectorAll('main>section')];
 const motionButton=document.getElementById('motion'),dialog=document.getElementById('index'),diagnostics=document.getElementById('diagnostics');
-let paused=reduced.matches||params.has('reduced'),renderRequest=()=>{},tops=[],currentProgress=0;
+const reduceMotion=()=>reduced.matches||params.has('reduced');
+let paused=reduceMotion(),renderRequest=()=>{},tops=[],currentProgress=0;
 const indexButton=document.getElementById('open-index');
 indexButton.addEventListener('click',()=>dialog.showModal());
 document.getElementById('close-index').addEventListener('click',()=>dialog.close());
@@ -23,7 +25,7 @@ dialog.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',()
 dialog.addEventListener('close',()=>indexButton.focus({preventScroll:true}));
 function syncMotion(){html.classList.toggle('paused',paused);motionButton.textContent=paused?'Play motion':'Pause motion';motionButton.setAttribute('aria-pressed',String(paused));renderRequest();}
 motionButton.addEventListener('click',()=>{paused=!paused;syncMotion();});
-reduced.addEventListener('change',()=>{paused=reduced.matches;syncMotion();});
+reduced.addEventListener('change',()=>{paused=reduceMotion();syncMotion();});
 document.getElementById('reset').addEventListener('click',()=>{window.scrollTo({top:0,behavior:'instant'});history.replaceState(null,'',location.pathname+location.search);renderRequest(true);});
 function measure(){tops=sections.map(s=>s.getBoundingClientRect().top+scrollY);renderRequest();}
 function progress(){
@@ -52,7 +54,7 @@ const portraitShots=[
 ];
 const smooth=x=>x*x*(3-2*x),clamp=x=>THREE.MathUtils.clamp(x,0,1);
 function fallback(reason){html.classList.remove('live');html.classList.add('no-gl');html.dataset.rendering=reason;diagnostics.textContent=`Still edition · ${reason}`;renderRequest=()=>updateDOM(progress());updateDOM(progress());}
-function compatibility(reason){startCompatibility({canvas:document.getElementById('world'),progress,updateDOM,paused:()=>paused,reduced:()=>reduced.matches,narrow:()=>narrow.matches,shots:cameraShots,portraitShots,maps:[webImage,mediaImage,eventImage],diagnostics,reason,onReady:request=>{renderRequest=request;syncMotion();}});}
+function compatibility(reason){startCompatibility({canvas:document.getElementById('world'),progress,updateDOM,paused:()=>paused,reduced:reduceMotion,narrow:()=>narrow.matches,shots:cameraShots,portraitShots,maps:[webImage,mediaImage,eventImage],diagnostics,reason,onReady:request=>{renderRequest=request;syncMotion();}});}
 
 async function boot(){
   if(params.has('nogl'))return fallback('requested');
@@ -127,10 +129,10 @@ async function boot(){
     if(!paused)clock+=Math.min(rawDt,.5);
     // Reduced motion uses stable chapter poses; manually paused motion freezes ambient
     // time while native scrolling still gives direct access to all chapters.
-    const poseT=reduced.matches&&!params.has('motion')?Math.round(T):T;
+    const poseT=reduceMotion()&&!params.has('motion')?Math.round(T):T;
     placeCamera(poseT,dt);const gather=smooth(clamp((poseT-3.15)/.78));
     installation.root.position.set(narrow.matches?0:1.65,narrow.matches?-.65:.45,0);
-    installation.update(clock,gather,!paused);placePanes(poseT);scene.updateMatrixWorld(true);
+    installation.update(clock,gather,!reduceMotion());placePanes(poseT);scene.updateMatrixWorld(true);
     if(frame%q.reflEvery===0||paused||Math.abs(velocity)>.06)reflection.update(scene,camera,installation.floor,[installation.photons]);
     composer.render(dt);frame++;updateDOM(T);
     if(!html.classList.contains('live')){html.classList.add('live');html.dataset.rendering='WebGL2';}
