@@ -1,0 +1,70 @@
+name: Package Arena review
+on:
+  push:
+    branches: [astra/arena]
+    paths: [.github/workflows/arena-review.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  review:
+    if: github.ref == 'refs/heads/astra/arena'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build the supplied Vite project
+        working-directory: arena
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npm run build:single
+          mkdir -p review
+          cp dist-single/index.html review/Arena.html
+      - name: Check the standalone page and its contact action
+        working-directory: arena
+        run: |
+          python -m pip install --disable-pip-version-check playwright==1.56.0
+          if ! command -v google-chrome >/dev/null; then python -m playwright install --with-deps chromium; fi
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b = p.chromium.launch(executable_path=shutil.which("google-chrome"))
+              ctx = b.new_context(offline=True, reduced_motion="reduce")
+              page = ctx.new_page()
+              page.goto(Path("review/Arena.html").resolve().as_uri())
+              page.get_by_role("heading", name="Higher Rank", exact=True).wait_for()
+              page.locator(".menu .cta").click()
+              page.wait_for_function("Math.abs(document.querySelector('#contact').getBoundingClientRect().top) < 4")
+              assert page.locator(".email").inner_text() == "N.Young@HigherRankMedia.com"
+              b.close()
+          PY
+      - name: Save the interactive preview in this sandbox branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add arena/review/Arena.html
+          if ! git diff --cached --quiet; then
+            git commit -m 'Package the verified standalone Arena preview'
+            git push origin HEAD:refs/heads/astra/arena
+          fi
+      - name: Capture the walkthrough from the real WebGL renderer
+        working-directory: arena
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          python tools/capture_tour.py dist review/arena-tour.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 review/arena-tour.mp4 | grep -q '^17\.'
+      - name: Save the movie and cover beside the preview
+        run: |
+          git add arena/review/arena-tour.mp4 arena/review/cover.jpg
+          if ! git diff --cached --quiet; then
+            git commit -m 'Add the recorded Arena walkthrough and cover'
+            git push origin HEAD:refs/heads/astra/arena
+          fi
