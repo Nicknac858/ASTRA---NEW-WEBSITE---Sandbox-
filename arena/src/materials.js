@@ -61,7 +61,7 @@ export function ledMaterial({ map, grid, intensity = 2.4, tint = 0xffffff, side 
         vec2 cell = floor(g);
         vec2 f = fract(g) - 0.5;
         vec2 cuv = (cell + 0.5) / uGrid;
-        float px = length(fwidth(g));
+        float px = max(length(fwidth(g)), 1e-5);
         // each diode shows the average of the content under it (filtered over its footprint, like an LED
         // processor scaling video); once diodes are smaller than a pixel, sample the content continuously so
         // small type stays smooth instead of breaking into blocks
@@ -118,7 +118,7 @@ export function stripMaterial({ color = 0x2f7dff, intensity = 3.0, segments = 0,
         float pulse = 0.88 + 0.12 * sin(uTime * 1.3 + vUv.x * 6.2831);
         vec3 col = uColor * uIntensity * on * seg * pulse;
         // fresh light flashes brighter right at the chase head
-        col += uColor * uIntensity * 2.0 * smoothstep(0.03, 0.0, abs(uPower * 1.03 - t)) * step(uPower, 0.999);
+        col += uColor * uIntensity * 2.0 * (1.0 - smoothstep(0.0, 0.03, abs(uPower * 1.03 - t))) * step(uPower, 0.999);
         float fogK = 1.0 - fogFactor(vDist) * 0.85;
         gl_FragColor = vec4(col * fogK + uFogColor * (1.0 - fogK), 1.0);
       }
@@ -260,16 +260,17 @@ export function floorMaterial() {
         float seam = smoothstep(0.492, 0.5, max(tile.x, tile.y));
         base *= 1.0 - seam * 0.5;
         // the polished deck is strongest around the stage; out by the barrier it turns satin
-        float deck = mix(0.28, 1.0, smoothstep(22.0, 13.0, r));
+        float deck = mix(0.28, 1.0, (1.0 - smoothstep(13.0, 22.0, r)));
         refl = min(refl, vec3(1.6));
         vec3 col = base + refl * mix(0.32, 1.0, fres) * uReflPower * deck * (1.0 - seam * 0.35);
         for (int i = 0; i < ${MAX_POOLS}; i++){
           vec2 d = p - uPools[i].xz;
           float rr = uPools[i].w;
-          float k = exp(-dot(d, d) / (rr * rr));
+          float k = exp(-dot(d, d) / max(rr * rr, 1e-6));
           col += uPoolCols[i] * k * (0.75 + 0.25 * n2);
         }
-        float ang = atan(p.y, p.x) / 6.28318 + 0.5;
+        float sweepAngle = acos(clamp(p.x / max(r, 1e-5), -1.0, 1.0));
+        float ang = 0.5 + (p.y < 0.0 ? -sweepAngle : sweepAngle) / 6.2831853;
         float chase = smoothstep(0.0, 0.01, uRings * 1.02 - ang);
         float ring1 = 1.0 - smoothstep(0.025, 0.07, abs(r - 9.4));
         float ring2 = (1.0 - smoothstep(0.015, 0.05, abs(r - 12.4))) * step(0.45, fract(ang * 96.0));
@@ -355,7 +356,7 @@ export function crowdMaterial() {
           a = lvl;
         } else {
           // everyone else: faint spill from the stage on the lower rows, so the bowl reads as people
-          float spill = smoothstep(46.0, 30.0, rad) * smoothstep(13.0, 3.0, base.y);
+          float spill = (1.0 - smoothstep(30.0, 46.0, rad)) * (1.0 - smoothstep(3.0, 13.0, base.y));
           col = vec3(0.32, 0.4, 0.62);
           a = spill * (0.05 + 0.1 * energy) * (0.6 + 0.4 * r2);
         }
@@ -393,7 +394,7 @@ export function crowdMaterial() {
       varying float vAlpha;
       void main(){
         float d = length(gl_PointCoord - 0.5);
-        float m = smoothstep(0.5, 0.1, d);
+        float m = (1.0 - smoothstep(0.1, 0.5, d));
         gl_FragColor = vec4(vColor * vAlpha * m, 1.0);
       }
     `,
@@ -486,7 +487,7 @@ export function bokehMaterial() {
         gl_PointSize = clamp(size, 1.0, 160.0);
         float energy = (max(sharp, 1.5) * max(sharp, 1.5)) / (size * size);
         float fd = uFogDensity * dist;
-        vAlpha = 0.55 * aData.y * clamp(energy, 0.01, 1.0) * exp(-fd * fd) * uPower * smoothstep(150.0, 60.0, size);
+        vAlpha = 0.55 * aData.y * clamp(energy, 0.01, 1.0) * exp(-fd * fd) * uPower * (1.0 - smoothstep(60.0, 150.0, size));
         vColor = mix(vec3(0.55, 0.72, 1.0), vec3(0.9, 0.95, 1.0), aData.x);
       }
     `,
@@ -495,7 +496,7 @@ export function bokehMaterial() {
       varying vec3 vColor;
       void main(){
         float d = length(gl_PointCoord - 0.5) * 2.0;
-        float edge = smoothstep(1.0, 0.86, d);
+        float edge = (1.0 - smoothstep(0.86, 1.0, d));
         float rim = mix(0.7, 1.0, smoothstep(0.45, 0.95, d));
         gl_FragColor = vec4(vColor * vAlpha * edge * rim, 1.0);
       }

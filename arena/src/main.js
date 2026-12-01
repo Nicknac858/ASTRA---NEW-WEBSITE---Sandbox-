@@ -18,8 +18,12 @@ import { createReflection } from './reflection.js';
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
 if (params.has('poster')) document.documentElement.classList.add('posterize');
-const REDUCED = params.has('reduced') || (matchMedia('(prefers-reduced-motion: reduce)').matches && !params.has('motion'));
-const MOTION = !REDUCED;
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+function motionEnabled() {
+  return !params.has('reduced') && (!motionPreference.matches || params.has('motion'));
+}
+let MOTION = motionEnabled();
+let refreshView = () => {};
 // Second colour: ultraviolet #9d00ff by default (owner's pick, option H, 2026-11-27). Compare others with
 // ?accent=name or, inside the artifact viewer, #name (e.g. #purple). #blue = blue only.
 const ACCENTS = {
@@ -42,7 +46,12 @@ const html = document.documentElement;
 const PAGE_DIAG = new Set(location.hash.slice(1).split(/[-+_,]/));
 if (PAGE_DIAG.has('noblur')) html.classList.add('diag-noblur');
 if (PAGE_DIAG.has('flat')) html.classList.add('diag-flat');
-const probe = document.querySelector('.probe');
+html.classList.toggle('reduced', !MOTION);
+motionPreference.addEventListener('change', () => {
+  MOTION = motionEnabled();
+  html.classList.toggle('reduced', !MOTION);
+  refreshView();
+});
 const giantEl = document.querySelector('.giant');
 const faceEls = [...document.querySelectorAll('.giant .face')];
 const pillEl = document.querySelector('.menu-pill');
@@ -70,7 +79,25 @@ document.fonts?.ready.then(fitGiant);
 addEventListener('resize', fitGiant);
 
 // ---------- scroll ----------
-let unit = probe.offsetHeight || innerHeight;
+const chapters = [...document.querySelectorAll('main > section')];
+let chapterTops = [];
+function measureChapters() {
+  chapterTops = chapters.map((chapter) => chapter.getBoundingClientRect().top + window.scrollY);
+}
+function scrollProgress() {
+  const y = window.scrollY;
+  for (let i = 1; i < chapterTops.length; i++) {
+    if (y < chapterTops[i]) {
+      const span = Math.max(1, chapterTops[i] - chapterTops[i - 1]);
+      return i - 1 + THREE.MathUtils.clamp((y - chapterTops[i - 1]) / span, 0, 1);
+    }
+  }
+  return chapterTops.length - 1;
+}
+measureChapters();
+const chapterObserver = new ResizeObserver(() => { measureChapters(); refreshView(); });
+chapters.forEach((el) => chapterObserver.observe(el));
+addEventListener('resize', measureChapters);
 // ---------- glass glint: the highlight on glass and gloss follows the pointer ----------
 if (matchMedia('(pointer: fine)').matches) {
   document.querySelectorAll('.menu, .menu a.cta, .btn').forEach((el) => {
@@ -145,14 +172,25 @@ function updateDOM(T, elapsed = 99) {
   }
 }
 
+// Navigation is live from first paint. The still edition only wakes on a scroll,
+// resize or preference change, so an idle tab does no animation work.
+let domFrame = 0;
+function refreshDOM() {
+  if (domFrame || document.hidden) return;
+  domFrame = requestAnimationFrame(() => {
+    domFrame = 0;
+    updateDOM(scrollProgress());
+  });
+}
+refreshView = refreshDOM;
+addEventListener('scroll', () => refreshView(), { passive: true });
+refreshDOM();
 function fallback(reason) {
+  html.classList.remove('gl-ready');
   html.classList.add('no-gl');
   html.dataset.fallback = reason;
-  const loop = () => {
-    updateDOM(window.scrollY / unit);
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
+  refreshView = refreshDOM;
+  refreshView();
 }
 
 // ---------- grain + corner haze (perceptual space, after tone mapping) ----------
@@ -206,9 +244,9 @@ class SharpenEffect extends Effect {
 const damp = (a, b, lambda, dt) => a + (b - a) * (1 - Math.exp(-lambda * dt));
 
 async function boot() {
-  const q = detectQuality(params);
-  if (q.profile === 'light') html.classList.add('lite');
   if (params.has('nogl')) return fallback('forced');
+  const q = detectQuality(params);
+  if (q.profile === 'light' || q.tier === 1) html.classList.add('lite');
   if (!q.ok) return fallback(q.reason);
   if (q.software && !TEST && !params.has('force')) return fallback('software-renderer');
 
@@ -326,7 +364,6 @@ async function boot() {
   // Feature switches (used by the weak-GPU profile and the #bench run).
   const features = { dpr: null, reflection: true };
   function resize(force = false) {
-    unit = probe.offsetHeight || innerHeight;
     const w = canvas.clientWidth || innerWidth;
     const h = canvas.clientHeight || innerHeight;
     if (!force && w === lastW && Math.abs(h - lastH) < 2) return;
@@ -343,29 +380,31 @@ async function boot() {
     viewH = h * dpr;
   }
   resize(true);
-  addEventListener('resize', () => { pendingResize = Math.max(pendingResize, 1); });
+  addEventListener('resize', () => { pendingResize = Math.max(pendingResize, 1); refreshView(); });
 
   // ---------- pointer ----------
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-  if (matchMedia('(pointer: fine)').matches && MOTION) {
+  if (matchMedia('(pointer: fine)').matches) {
     addEventListener('pointermove', (e) => {
+      if (!MOTION) return;
       pointer.tx = (e.clientX / innerWidth) * 2 - 1;
       pointer.ty = (e.clientY / innerHeight) * 2 - 1;
     }, { passive: true });
   }
 
   // ---------- frame ----------
-  let camT = window.scrollY / unit;
+  let camT = scrollProgress();
   let prevT = camT;
   let velocity = 0;
   let startTime = null;
 
   function renderFrame({ T, time, elapsed, dt, plates = false }) {
-    const mobile = camera.aspect < 0.9 || mobileMQ.matches;
+    const mobile = camera.aspect < 0.96 || (mobileMQ.matches && camera.aspect < 1.24);
+    if (!MOTION) time = 12;
     const power = powerAt(elapsed, !MOTION || T > 0.20);
     pointer.x = damp(pointer.x, pointer.tx, 2.5, dt);
     pointer.y = damp(pointer.y, pointer.ty, 2.5, dt);
-    const focusDist = placeCamera(camera, MOTION ? T : 0, { mobile, time, pointer, motion: MOTION });
+    const focusDist = placeCamera(camera, MOTION ? T : Math.round(T), { mobile, time, pointer, motion: MOTION });
     camera.updateMatrixWorld();
     screens.forEach((s, i) => placeScreen(s, i, T, camera, { mobile, velocity, motion: MOTION, dt, snap: TEST }));
     glassPass.enabled = !plates && screens.some((s) => s.mesh.visible);
@@ -379,7 +418,7 @@ async function boot() {
     scene.updateMatrixWorld();
     reflFrame++;
     if (features.reflection && (reflFrame % q.reflEvery === 0 || reflFrame < 3)) reflection.update(scene, camera, arena.floor, q.reflHide ? reflHide : []);
-    composer.render(dt);
+    composer.render(MOTION ? dt : 0);
   }
 
   // #stats on the link (or ?stats) shows frame rate and render resolution for tuning.
@@ -403,48 +442,57 @@ async function boot() {
 
   let raf = 0;
   let last = performance.now();
+  const bench = location.hash === '#bench';
+  function queueFrame() {
+    if (!raf && !document.hidden && !html.classList.contains('no-gl') && !TEST && !bench) raf = requestAnimationFrame(loop);
+  }
   function loop(now) {
-    raf = requestAnimationFrame(loop);
+    raf = 0;
+    if (document.hidden || html.classList.contains('no-gl')) return;
     const dtMs = now - last;
     last = now;
     const dt = Math.min(0.1, Math.max(0.001, dtMs / 1000));
     if (pendingResize) { const force = pendingResize === 2; pendingResize = 0; resize(force); }
     if (startTime === null) startTime = now;
-    const targetT = window.scrollY / unit;
-    camT = THREE.MathUtils.clamp(targetT, 0, 4);
+    camT = scrollProgress();
     velocity = damp(velocity, (camT - prevT) / dt, 8, dt);
     prevT = camT;
-    renderFrame({ T: camT, time: now / 1000, elapsed: (now - startTime) / 1000, dt });
+    const elapsed = (now - startTime) / 1000;
+    renderFrame({ T: camT, time: elapsed, elapsed, dt });
     updateDOM(camT, (now - startTime) / 1000);
-    gov.sample(dtMs, now);
-    updateStats(dtMs, now);
+    if (MOTION) {
+      gov.sample(dtMs, now);
+      updateStats(dtMs, now);
+      queueFrame();
+    }
   }
 
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     cancelAnimationFrame(raf);
-    html.classList.remove('gl-ready');
+    raf = 0;
     fallback('context-lost');
   });
   document.addEventListener('visibilitychange', () => {
-    if (TEST) return;
-    if (document.hidden) cancelAnimationFrame(raf);
-    else { last = performance.now(); raf = requestAnimationFrame(loop); }
+    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+    else { last = performance.now(); refreshView(); }
   });
 
   // compile everything before the first visible frame so the power-up doesn't stutter
   screens.forEach((s) => { s.mesh.visible = true; });
-  placeCamera(camera, 0, { mobile: camera.aspect < 0.9 || mobileMQ.matches, time: 0, pointer, motion: MOTION });
+  placeCamera(camera, 0, { mobile: camera.aspect < 0.96 || (mobileMQ.matches && camera.aspect < 1.24), time: 0, pointer, motion: MOTION });
   camera.updateMatrixWorld();
   try { await renderer.compileAsync(scene, camera); } catch (e) { /* compile lazily */ }
   screens.forEach((s) => { s.mesh.visible = true; });
   try { await renderer.compileAsync(glassScene, camera); } catch (e) { /* compile lazily */ }
   screens.forEach((s) => { s.mesh.visible = false; });
 
+  if (html.classList.contains('no-gl')) return;
   if (TEST) {
     html.classList.add('gl-ready', 'test');
     window.__hr = {
       quality: q,
+      liveGlassBlur: Boolean(glassPass.blur),
       screens,
       renderAt({ T = 0, time = 12, elapsed = 12, frames = 2, vel = 0, plates = false } = {}) {
         velocity = vel;
@@ -458,8 +506,9 @@ async function boot() {
   }
   renderFrame({ T: camT, time: 0, elapsed: 0, dt: 1 / 60 });
   html.classList.add('gl-ready');
-  if (location.hash === '#bench') { runBench(); return; }
-  raf = requestAnimationFrame(loop);
+  if (bench) { runBench(); return; }
+  refreshView = queueFrame;
+  queueFrame();
 
   // #bench: time each costly feature on this device and print a table on screen.
   function runBench() {
@@ -506,6 +555,7 @@ async function boot() {
     };
     start(0);
     const tick = (now) => {
+      if (html.classList.contains('no-gl')) return;
       const dt = now - lastT;
       lastT = now;
       renderFrame({ T: 0, time: now / 1000, elapsed: 30, dt: Math.min(0.1, dt / 1000) });

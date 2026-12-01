@@ -2,7 +2,7 @@
 
 usage: python3 -I tools/shoot.py <dist_dir> <out_dir> [desktop|mobile|both] [T values comma-separated]
 """
-import sys, os, time, json, subprocess, socket
+import sys, os, time, json, subprocess, socket, shutil
 from playwright.sync_api import sync_playwright
 
 dist, out = sys.argv[1], sys.argv[2]
@@ -22,7 +22,8 @@ args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshade
 log = []
 try:
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=args, headless=True)
+        browser_path = os.environ.get('CHROME_PATH') or shutil.which('google-chrome')
+        b = p.chromium.launch(executable_path=browser_path, args=args, headless=True)
         configs = []
         if which in ('desktop', 'both'):
             configs.append(('desktop', dict(viewport={'width': 1280, 'height': 720}, device_scale_factor=1)))

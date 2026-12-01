@@ -135,7 +135,7 @@ const WAVES = (() => {
 const PATHS = {
   desktop: {
     enter: [1.45, -0.08, -13.0, 1.45, 0.05, -0.04],
-    focus: [0.40, 0.045, -9.6, -0.07, -0.015, 0.0],
+    focus: [0.32, 0.045, -9.6, -0.07, -0.015, 0.0],
     exit: [-1.45, 0.12, -12.0, -1.45, -0.05, 0.04],
   },
   mobile: {
@@ -239,13 +239,13 @@ export function placeScreen(screen, i, T, camera, { mobile, velocity, motion, dt
   const y = sp.x[1] * halfH;
   _p.set(x, y, z);
   // angles are relative to facing the camera from where the pane is
-  const yaw = sp.x[3] - Math.atan2(x, -z);
+  const yaw = sp.x[3] - (mobile ? 1 : 0.66) * Math.atan2(x, -z);
   const pitch = sp.x[4] + Math.atan2(y, -z);
   _e.set(pitch, yaw, sp.x[5], 'YXZ');
   _q.setFromEuler(_e);
   screen.mesh.position.copy(_p).applyMatrix4(camera.matrixWorld);
   screen.mesh.quaternion.copy(camera.quaternion).multiply(_q);
-  const sizeK = Math.min(1, (halfW * 2 * (mobile ? 0.91 : 0.55)) / screen.W);
+  const sizeK = Math.min(1, (halfW * 2 * (mobile ? 0.91 : 0.50)) / screen.W);
   screen.mesh.scale.setScalar(sizeK);
   // nearer panes draw last
   screen.mesh.renderOrder = Math.round(1000 - Math.abs(z) * 10);

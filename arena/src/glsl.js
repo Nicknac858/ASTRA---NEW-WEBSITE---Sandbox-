@@ -22,5 +22,5 @@ export const FOG = /* glsl */ `
 uniform vec3 uFogColor;
 uniform float uFogDensity;
 float fogFactor(float dist){ float d = uFogDensity * dist; return clamp(1.0 - exp(-d * d), 0.0, 1.0); }
-vec3 applyFog(vec3 col, float dist){ return mix(col, uFogColor, fogFactor(dist)); }
+vec3 applyFog(vec3 col, float dist){ return max(mix(col, uFogColor, fogFactor(dist)), vec3(0.0)); }
 `;

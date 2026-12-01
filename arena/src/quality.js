@@ -37,19 +37,21 @@ export function detectQuality(params) {
   // and cut the costly effects instead — MSAA and the full reflection were the big ones.
   const integrated = !mobile && /intel|iris|uhd graphics|hd graphics|radeon\(tm\) graphics|radeon vega|mali|powervr/i.test(gpu.renderer) && !/arc/i.test(gpu.renderer);
   if ((integrated && !forced) || forced === 'light') {
-    Object.assign(q, { tier: 2, profile: 'light', msaa: 0, smaa: true, cheap: true, refl: 0.3, reflEvery: 2, reflHide: true, bloomScale: 0.5, washes: 0, crowd: 14000, dust: 260, realSpots: 2, targetMs: 36 });
+    Object.assign(q, { tier: 2, profile: 'light', msaa: 0, smaa: true, cheap: true, refl: 0.3, reflEvery: 2, reflHide: true, bloomScale: 0.5, washes: 0, crowd: 10000, dust: 140, realSpots: 1, spots: 12, trussSegs: 64, targetMs: 19.5 });
   }
   if (mobile) {
-    q.dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-    q.refl = 0.36;
+    const light = q.profile === 'light' || tier === 1;
+    const budget = light ? 650000 : 1200000;
+    q.dpr = Math.min(window.devicePixelRatio || 1, light ? 1 : 1.5, Math.sqrt(budget / Math.max(1, innerWidth * innerHeight)));
+    q.refl = light ? 0.26 : 0.34;
     q.crowd = Math.min(q.crowd, 10000);
     q.dust = Math.min(q.dust, 240);
-    q.msaa = 4;
+    q.msaa = light ? 0 : 2;
   } else if (q.profile === 'light') {
     // native resolution (up to ~1080p worth of pixels on hi-dpi screens)
     const dev = window.devicePixelRatio || 1;
     const css = Math.max(1, innerWidth * innerHeight);
-    q.dpr = Math.max(1, Math.min(dev, Math.sqrt(2.2e6 / css)));
+    q.dpr = Math.max(0.66, Math.min(dev, 1, Math.sqrt(1.45e6 / css)));
   } else {
     // Desktop renders above native resolution where the pixel budget allows, so fine
     // lines (truss lacing, LED strips, rails) stay crisp; the governor backs off if slow.
