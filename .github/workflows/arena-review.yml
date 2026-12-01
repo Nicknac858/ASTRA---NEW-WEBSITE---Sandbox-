@@ -15,10 +15,29 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Check the renderer revision behind the review files
+        id: source
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          source_rev=$(git log -1 --format=%H -- arena/src arena/index.html arena/package.json arena/package-lock.json arena/vite.config.js)
+          capture_rev=$(git log -1 --format=%H -- arena/tools/capture_tour.py)
+          html_rev=$(git log -1 --format=%H -- arena/review/Arena.html)
+          movie_rev=$(git log -1 --format=%H -- arena/review/arena-tour.mp4)
+          rebuild=true
+          if [ -s arena/review/Arena.html ] && [ -s arena/review/arena-tour.mp4 ] && [ -s arena/review/cover.jpg ]; then
+            if git merge-base --is-ancestor "$source_rev" "$html_rev" && git merge-base --is-ancestor "$source_rev" "$movie_rev" && git merge-base --is-ancestor "$capture_rev" "$movie_rev"; then
+              rebuild=false
+            fi
+          fi
+          echo "rebuild=$rebuild" >> "$GITHUB_OUTPUT"
       - name: Build the supplied Vite project
+        if: steps.source.outputs.rebuild == 'true'
         working-directory: arena
         run: |
           npm ci --no-audit --no-fund
@@ -47,24 +66,34 @@ jobs:
               b.close()
           PY
       - name: Save the interactive preview in this sandbox branch
+        if: steps.source.outputs.rebuild == 'true'
         run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add arena/review/Arena.html
           if ! git diff --cached --quiet; then
             git commit -m 'Package the verified standalone Arena preview'
             git push origin HEAD:refs/heads/astra/arena
           fi
       - name: Capture the walkthrough from the real WebGL renderer
+        if: steps.source.outputs.rebuild == 'true'
         working-directory: arena
         run: |
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
           python tools/capture_tour.py dist review/arena-tour.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 review/arena-tour.mp4 | grep -q '^17\.'
       - name: Save the movie and cover beside the preview
+        if: steps.source.outputs.rebuild == 'true'
         run: |
           git add arena/review/arena-tour.mp4 arena/review/cover.jpg
           if ! git diff --cached --quiet; then
             git commit -m 'Add the recorded Arena walkthrough and cover'
+            git push origin HEAD:refs/heads/astra/arena
+          fi
+      - name: Open the public review links in Chromium
+        run: python arena/tools/check_public_preview.py --repository "$GITHUB_REPOSITORY"
+      - name: Save the checked visitor links
+        run: |
+          git add arena/review/README.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'Save the visitor-tested Arena preview and walkthrough links'
             git push origin HEAD:refs/heads/astra/arena
           fi
